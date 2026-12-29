@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('sys-shorts-color-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>SysShorts — System Design Field Manual</title>
+  <meta name="description" content="Learn system design fast and deeply with 43 concise interactive shorts, live architecture simulators, trade-off matrices, and active-recall scenarios.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <button type="button" class="brand-btn" id="brand-home-btn" aria-label="SysShorts home — view roadmap">
+        <span class="brand-mark" aria-hidden="true">§</span>
+        <span class="brand-name">SysShorts</span>
+        <span class="brand-tag">Field Manual</span>
+      </button>
+
+      <nav class="mode-nav" aria-label="Learning views">
+        <button type="button" class="mode-tab" data-view="shorts" aria-pressed="true">Shorts</button>
+        <button type="button" class="mode-tab" data-view="roadmap" aria-pressed="false">Index</button>
+        <button type="button" class="mode-tab" data-view="blitz" aria-pressed="false">Drill</button>
+      </nav>
+
+      <div class="header-actions">
+        <span class="mastery-readout" title="Mastered shorts">
+          <span class="mastery-label">Mastered</span>
+          <span id="header-progress-text" class="mono">0/43</span>
+        </span>
+
+        <button type="button" class="icon-btn" id="open-search-btn" aria-label="Jump to topic (Press slash)">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <kbd class="kbd-hint">/</kbd>
+        </button>
+
+        <button type="button" class="icon-btn" id="open-help-btn" aria-label="Keyboard shortcuts and study method">
+          <span class="mono" style="font-size:13px;font-weight:600;">?</span>
+        </button>
+
+        <button type="button" class="icon-btn theme-toggle" id="theme-toggle-btn" aria-label="Toggle color theme">
+          <span class="theme-opt theme-opt-to-dark">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+            <span class="visually-hidden">Switch to dark theme</span>
+          </span>
+          <span class="theme-opt theme-opt-to-light">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+            <span class="visually-hidden">Switch to light theme</span>
+          </span>
+        </button>
+      </div>
+    </div>
+    <div class="top-progress-track" aria-hidden="true">
+      <div class="top-progress-fill" id="top-progress-fill"></div>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-main">
+    <!-- VIEW 1: SHORTS -->
+    <section id="view-shorts" class="view-panel" aria-label="Interactive System Design Shorts">
+      <div class="shorts-layout">
+        <!-- Integrated Left Table of Contents -->
+        <aside class="module-rail" aria-label="Course contents">
+          <div class="rail-header">
+            <div class="rail-filters" role="group" aria-label="Filter topics">
+              <button type="button" class="filter-link is-active" data-filter="all">All</button>
+              <button type="button" class="filter-link" data-filter="labs">Labs</button>
+              <button type="button" class="filter-link" data-filter="bookmarked">Saved</button>
+              <button type="button" class="filter-link" data-filter="unmastered">Unread</button>
+            </div>
+          </div>
+          <nav class="rail-nav" id="rail-nav" aria-label="Topics by module"></nav>
+        </aside>
+
+        <!-- Reading & Lab Column -->
+        <div class="shorts-stage-wrap">
+          <div class="shorts-topbar">
+            <div class="shorts-meta-left">
+              <span class="short-counter mono" id="short-counter">01 / 43</span>
+              <span class="meta-sep" aria-hidden="true">/</span>
+              <span class="short-module-pill" id="short-module-pill">Module 1</span>
+              <span class="short-filter-badge" id="short-filter-badge" hidden></span>
+            </div>
+            <div class="shorts-controls">
+              <button type="button" class="nav-text-btn" id="prev-short-btn" aria-label="Previous short (K or Up Arrow)">
+                <span aria-hidden="true">←</span> Prev
+              </button>
+              <button type="button" class="nav-text-btn nav-text-primary" id="next-short-btn" aria-label="Next short (J or Down Arrow)">
+                Next <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="short-card-host" class="short-card-host" tabindex="0" aria-label="Current system design short"></div>
+
+          <div class="shorts-bottombar">
+            <div class="bottombar-hints">
+              <span><kbd>J</kbd><kbd>K</kbd> step</span>
+              <span><kbd>1</kbd>–<kbd>3</kbd> answer</span>
+              <span><kbd>M</kbd> mastered</span>
+              <span><kbd>B</kbd> save</span>
+            </div>
+            <div class="bottombar-actions">
+              <button type="button" class="action-btn" id="bookmark-short-btn" aria-pressed="false">
+                <span>Save</span>
+              </button>
+              <button type="button" class="action-btn action-master" id="master-short-btn" aria-pressed="false">
+                <span>Mark Mastered</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: INDEX / ROADMAP -->
+    <section id="view-roadmap" class="view-panel" hidden aria-label="Complete System Design Index">
+      <div class="roadmap-container">
+        <div class="roadmap-hero">
+          <div class="hero-copy">
+            <p class="eyebrow">8 MODULES · 43 SHORTS · 15 INTERACTIVE SIMULATORS</p>
+            <h1 id="roadmap-heading" tabindex="-1">System Design Field Manual</h1>
+            <p class="hero-sub">The essential 80/20 of distributed systems: incident-first hooks, live failure simulators, trade-off specs, and active-recall checks.</p>
+          </div>
+          <div class="hero-stats" id="roadmap-stats"></div>
+        </div>
+
+        <div class="roadmap-toolbar">
+          <div class="search-field">
+            <label for="roadmap-search" class="visually-hidden">Filter roadmap topics</label>
+            <input id="roadmap-search" type="search" placeholder="Filter by concept, tool, or failure mode (Kafka, Raft, p99, stampede)..." autocomplete="off">
+          </div>
+          <div class="roadmap-filter-group" role="group" aria-label="Filter index entries">
+            <button type="button" class="filter-link is-active" data-rm-filter="all">All (43)</button>
+            <button type="button" class="filter-link" data-rm-filter="labs">Interactive (15)</button>
+            <button type="button" class="filter-link" data-rm-filter="bookmarked">Saved</button>
+            <button type="button" class="filter-link" data-rm-filter="unmastered">Remaining</button>
+          </div>
+        </div>
+
+        <div id="roadmap-modules-grid" class="roadmap-modules"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: DRILL / BLITZ -->
+    <section id="view-blitz" class="view-panel" hidden aria-label="Active Recall Drill">
+      <div class="blitz-container">
+        <div class="blitz-header">
+          <div>
+            <p class="eyebrow">ACTIVE RECALL</p>
+            <h2 id="blitz-heading" tabindex="-1">Trade-Off Drill</h2>
+            <p class="blitz-sub">Short production scenarios pulled from across the manual. Pick the architecture that holds up.</p>
+          </div>
+          <div class="blitz-controls">
+            <label for="blitz-scope" class="visually-hidden">Drill scope</label>
+            <select id="blitz-scope" class="select-control">
+              <option value="all">All 43 Topics</option>
+              <option value="unmastered">Remaining Topics</option>
+              <option value="bookmarked">Saved Topics</option>
+              <option value="m1">01 · Core Trade-offs</option>
+              <option value="m2">02 · Networking &amp; APIs</option>
+              <option value="m3">03 · Databases &amp; Storage</option>
+              <option value="m4">04 · Caching</option>
+              <option value="m5">05 · Async &amp; Streaming</option>
+              <option value="m6">06 · Distributed Primitives</option>
+              <option value="m7">07 · Reliability &amp; Obs</option>
+              <option value="m8">08 · Case Studies</option>
+            </select>
+            <button type="button" class="nav-text-btn nav-text-primary" id="blitz-restart-btn">New Set</button>
+          </div>
+        </div>
+        <div id="blitz-stage" class="blitz-stage"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- QUICK JUMP DIALOG -->
+  <dialog id="search-dialog" class="modal-dialog search-dialog" closedby="any" aria-labelledby="search-dialog-title">
+    <div class="dialog-head">
+      <h2 id="search-dialog-title">Jump to Topic</h2>
+      <button type="button" class="dialog-close-btn" data-close-dialog aria-label="Close jump dialog">Esc</button>
+    </div>
+    <div class="dialog-search-wrap">
+      <label for="quick-jump-input" class="visually-hidden">Search topics</label>
+      <input id="quick-jump-input" type="search" placeholder="Search topic, tool, or failure mode..." autocomplete="off">
+    </div>
+    <div id="quick-jump-results" class="quick-jump-results" role="listbox" aria-label="Matching topics"></div>
+  </dialog>
+
+  <!-- METHOD & SHORTCUTS DIALOG -->
+  <dialog id="help-dialog" class="modal-dialog help-dialog" closedby="any" aria-labelledby="help-dialog-title">
+    <div class="dialog-head">
+      <h2 id="help-dialog-title">Study Method &amp; Shortcuts</h2>
+      <button type="button" class="dialog-close-btn" data-close-dialog aria-label="Close dialog">Esc</button>
+    </div>
+    <div class="dialog-body">
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h3>The 90-Second Loop</h3>
+          <ol class="guide-list">
+            <li><strong>Start with the failure:</strong> Understand what breaks before learning the fix.</li>
+            <li><strong>Probe the simulator:</strong> Break links, spike load, and observe where latency or consistency gives way.</li>
+            <li><strong>Read "Avoid" &amp; "Breaks" first:</strong> Senior design is knowing when a pattern is the wrong fit.</li>
+            <li><strong>Answer before moving on:</strong> Recall cements the mental model far better than skimming.</li>
+          </ol>
+        </div>
+        <div class="guide-block">
+          <h3>Keyboard</h3>
+          <dl class="shortcut-list">
+            <div><dt><kbd>J</kbd> / <kbd>↓</kbd></dt><dd>Next short</dd></div>
+            <div><dt><kbd>K</kbd> / <kbd>↑</kbd></dt><dd>Previous short</dd></div>
+            <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Select answer</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Toggle mastered</dd></div>
+            <div><dt><kbd>B</kbd></dt><dd>Toggle save</dd></div>
+            <div><dt><kbd>/</kbd></dt><dd>Quick jump</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd>Toggle index</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="dialog-footer-bar">
+        <p class="storage-note">Progress and bookmarks are stored locally in your browser.</p>
+        <button type="button" class="danger-ghost-btn" id="reset-progress-btn">Reset Progress</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="js/data-part1.js?v=2"></script>
+  <script defer src="js/data-part2.js?v=2"></script>
+  <script defer src="js/data-part3.js?v=2"></script>
+  <script defer src="js/data-part4.js?v=2"></script>
+  <script defer src="js/diagrams.js?v=2"></script>
+  <script defer src="js/labs.js?v=2"></script>
+  <script defer src="js/app.js?v=2"></script>
+</body>
+</html>
