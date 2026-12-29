@@ -34,12 +34,17 @@
   }
 
   const state = {
-    view: 'shorts', // 'shorts' | 'roadmap' | 'blitz'
+    view: 'shorts', // 'story' | 'shorts' | 'roadmap' | 'blitz'
+    storyFrame: (function () {
+      try { return localStorage.getItem('sys-shorts-story-frame') === 'portrait' ? 'portrait' : 'wide'; }
+      catch (_) { return 'wide'; }
+    })(),
     railFilter: 'all', // 'all' | 'labs' | 'bookmarked' | 'unmastered'
     roadmapFilter: 'all',
     roadmapQuery: '',
     currentId: progress.lastId || (SHORTS[0] && SHORTS[0].id),
     activeLabCleanup: null,
+    storyScrollCleanup: null,
     blitz: {
       deck: [],
       index: 0,
@@ -51,16 +56,30 @@
 
   // ---------- DOM Elements ----------
   const els = {
+    mainEl: document.getElementById('main-content'),
     announcer: document.getElementById('sr-announcer'),
     headerProgress: document.getElementById('header-progress-text'),
     topProgressFill: document.getElementById('top-progress-fill'),
     modeTabs: document.querySelectorAll('.mode-tab'),
     brandHome: document.getElementById('brand-home-btn'),
     views: {
+      story: document.getElementById('view-story'),
       shorts: document.getElementById('view-shorts'),
       roadmap: document.getElementById('view-roadmap'),
       blitz: document.getElementById('view-blitz')
     },
+    storyIndexBtn: document.getElementById('story-index-btn'),
+    storyCounter: document.getElementById('story-counter'),
+    storySubbarTitle: document.getElementById('story-subbar-title'),
+    storyDots: document.getElementById('story-dots'),
+    storyFrameBtn: document.getElementById('story-frame-btn'),
+    storyCompactBtn: document.getElementById('story-compact-btn'),
+    storyPrevBtn: document.getElementById('story-prev-btn'),
+    storyNextBtn: document.getElementById('story-next-btn'),
+    storyScrollFill: document.getElementById('story-scroll-fill'),
+    storyBackdrop: document.getElementById('story-stage-backdrop'),
+    storyBeatsHost: document.getElementById('story-beats-host'),
+    openStoryFromShortsBtn: document.getElementById('open-story-from-shorts-btn'),
     railNav: document.getElementById('rail-nav'),
     railFilters: document.querySelectorAll('[data-filter]'),
     shortCounter: document.getElementById('short-counter'),
@@ -119,6 +138,13 @@
     if (typeof state.activeLabCleanup === 'function') {
       try { state.activeLabCleanup(); } catch (_) {}
       state.activeLabCleanup = null;
+    }
+  }
+
+  function cleanupStoryScroll() {
+    if (typeof state.storyScrollCleanup === 'function') {
+      try { state.storyScrollCleanup(); } catch (_) {}
+      state.storyScrollCleanup = null;
     }
   }
 
@@ -195,6 +221,7 @@
   // ---------- View Switching ----------
   function setView(nextView) {
     state.view = nextView;
+    if (els.mainEl) els.mainEl.classList.toggle('is-story-mode', nextView === 'story');
     Object.entries(els.views).forEach(([k, el]) => {
       if (el) el.hidden = k !== nextView;
     });
@@ -202,20 +229,27 @@
       tab.setAttribute('aria-pressed', String(tab.dataset.view === nextView));
     });
 
-    if (nextView === 'shorts') {
+    if (nextView === 'story') {
+      document.title = `${getShortById(state.currentId)?.title || 'Story'} | SysShorts`;
+      renderStory();
+    } else if (nextView === 'shorts') {
+      cleanupStoryScroll();
       document.title = `${getShortById(state.currentId)?.title || 'Shorts'} | SysShorts`;
       renderRail();
       renderCurrentShort();
     } else if (nextView === 'roadmap') {
       cleanupActiveLab();
-      document.title = 'Roadmap | SysShorts';
+      cleanupStoryScroll();
+      document.title = 'Index | SysShorts';
       renderRoadmap();
     } else if (nextView === 'blitz') {
       cleanupActiveLab();
-      document.title = 'Trade-Off Blitz | SysShorts';
+      cleanupStoryScroll();
+      document.title = 'Trade-Off Drill | SysShorts';
       if (!state.blitz.deck.length) startBlitz();
       else renderBlitz();
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   els.modeTabs.forEach((tab) => {
@@ -293,23 +327,28 @@
   });
 
   // ---------- Render Active Short ----------
-  function openShort(id, switchToShorts = false) {
+  function openShort(id, switchToView = null) {
     state.currentId = id;
     progress.lastId = id;
     saveProgress();
     try { history.replaceState(null, '', `#${id}`); } catch (_) {}
-    if (switchToShorts && state.view !== 'shorts') {
-      setView('shorts');
+    if (switchToView === true) switchToView = state.view === 'story' ? 'story' : 'shorts';
+    if (switchToView && state.view !== switchToView) {
+      setView(switchToView);
       window.scrollTo({ top: 0, behavior: 'auto' });
       return;
     }
-    renderRail();
-    renderCurrentShort();
+    if (state.view === 'story') {
+      renderStory();
+    } else {
+      renderRail();
+      renderCurrentShort();
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function stepShort(delta) {
-    const list = getFilteredShorts(state.railFilter);
+    const list = state.view === 'story' ? SHORTS : getFilteredShorts(state.railFilter);
     if (!list.length) return;
     let idx = list.findIndex((s) => s.id === state.currentId);
     if (idx === -1) idx = 0;
@@ -318,6 +357,313 @@
       openShort(list[nextIdx].id);
       announce(`Short ${nextIdx + 1} of ${list.length}: ${list[nextIdx].title}`);
     }
+  }
+
+  // ---------- Story View (Scroll-Expanding 6 Beats) ----------
+  function applyStoryFrame() {
+    const isPortrait = state.storyFrame === 'portrait';
+    if (els.storyBackdrop) els.storyBackdrop.classList.toggle('is-portrait', isPortrait);
+    if (els.storyFrameBtn) {
+      els.storyFrameBtn.setAttribute('aria-pressed', String(isPortrait));
+      els.storyFrameBtn.textContent = isPortrait ? 'Wide' : '9:16';
+    }
+  }
+
+  function renderStory() {
+    cleanupActiveLab();
+    cleanupStoryScroll();
+    if (!els.storyBeatsHost || !SHORTS.length) return;
+
+    let idx = SHORTS.findIndex((s) => s.id === state.currentId);
+    if (idx === -1) {
+      idx = 0;
+      state.currentId = SHORTS[0].id;
+    }
+    const short = SHORTS[idx];
+    const nextShort = idx + 1 < SHORTS.length ? SHORTS[idx + 1] : null;
+    const mod = getModule(short.module);
+    const mastered = isMastered(short.id);
+    const bookmarked = isBookmarked(short.id);
+    const prevAnswer = progress.answered[short.id];
+    const hasLab = Boolean(short.labId && LABS[short.labId]);
+    const letters = ['A', 'B', 'C'];
+
+    document.title = `${short.title} — Story | SysShorts`;
+    if (els.storyCounter) els.storyCounter.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(SHORTS.length).padStart(2, '0')}`;
+    if (els.storySubbarTitle) els.storySubbarTitle.textContent = short.title;
+    if (els.storyPrevBtn) els.storyPrevBtn.disabled = idx <= 0;
+    if (els.storyNextBtn) els.storyNextBtn.disabled = idx >= SHORTS.length - 1;
+    applyStoryFrame();
+
+    const beatMeta = [
+      { id: 'story-beat-1', label: 'Hook & Thesis' },
+      { id: 'story-beat-2', label: 'Core Mental Model' },
+      { id: 'story-beat-3', label: hasLab ? 'Interactive Lab' : 'Architecture Diagram' },
+      { id: 'story-beat-4', label: 'Trade-Offs' },
+      { id: 'story-beat-5', label: 'Production Playbook' },
+      { id: 'story-beat-6', label: 'Active Recall' }
+    ];
+
+    if (els.storyDots) {
+      els.storyDots.innerHTML = beatMeta.map((bm, bi) => `
+        <button type="button" class="story-dot-btn" data-beat-target="${bm.id}" aria-label="Jump to beat ${bi + 1}: ${bm.label}" ${bi === 0 ? 'aria-current="step"' : ''}></button>
+      `).join('');
+      els.storyDots.querySelectorAll('[data-beat-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.beatTarget);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+
+    els.storyBeatsHost.innerHTML = `
+      <!-- BEAT 1: HERO / HOOK (DARK) -->
+      <section id="story-beat-1" class="story-band story-band-dark" data-story-beat="0">
+        <div class="story-band-inner">
+          <div class="story-kicker">SHORT ${String(short.num).padStart(2, '0')} · 0${mod.num} ${escapeHtml(mod.shortTitle)} · ${escapeHtml(short.level)} · ${escapeHtml(short.readTime || '90s')}</div>
+          <h1 class="story-hero-title">${escapeHtml(short.title)}</h1>
+          <p class="story-lead"><span class="story-lead-accent">${escapeHtml(short.tldr)}</span></p>
+          <div class="story-hook-card">
+            <span class="hook-lead">Failure Mode</span>${escapeHtml(short.hook)}
+          </div>
+        </div>
+        <div class="story-band-foot">
+          <span>Scroll to expand ↓</span>
+          <span>01 / 06</span>
+        </div>
+      </section>
+
+      <!-- BEAT 2: CORE MECHANICS (CREAM) -->
+      <section id="story-beat-2" class="story-band story-band-light" data-story-beat="1">
+        <div class="story-band-inner">
+          <div class="story-kicker">01 · CORE MENTAL MODEL</div>
+          <h2 class="story-band-title">How It Works</h2>
+          <ol class="beats-list">
+            ${short.beats.map((b, i) => `
+              <li class="beat-item">
+                <span class="beat-num" aria-hidden="true">0${i + 1}</span>
+                <div><strong>${escapeHtml(b.head)}.</strong> ${escapeHtml(b.body)}</div>
+              </li>
+            `).join('')}
+          </ol>
+        </div>
+        <div class="story-band-foot">
+          <span>Core Mental Model</span>
+          <span>02 / 06</span>
+        </div>
+      </section>
+
+      <!-- BEAT 3: LIVE LAB OR ARCHITECTURE DIAGRAM (DARK) -->
+      <section id="story-beat-3" class="story-band story-band-dark" data-story-beat="2">
+        <div class="story-band-inner">
+          <div class="story-kicker">02 · ${hasLab ? 'INTERACTIVE LAB' : 'ARCHITECTURE DIAGRAM'}</div>
+          <h2 class="story-band-title">${hasLab ? 'Try It Live' : escapeHtml(short.visualLabel || 'System Topology')}</h2>
+          <p class="story-lead" style="font-size:15px;">
+            ${hasLab ? 'Manipulate the controls below to build intuition faster than reading theory.' : 'Trace how requests, state, and failure domains move through the system.'}
+          </p>
+          <div class="story-lab-panel">
+            <div class="story-lab-panel-head">
+              <span>${hasLab ? 'Interactive Simulator' : 'Figure ' + String(short.num).padStart(2, '0')}</span>
+              <span>${escapeHtml(short.visualLabel || mod.shortTitle)}</span>
+            </div>
+            <div id="story-visual-mount"></div>
+          </div>
+        </div>
+        <div class="story-band-foot">
+          <span>${escapeHtml(short.visualLabel || mod.shortTitle)}</span>
+          <span>03 / 06</span>
+        </div>
+      </section>
+
+      <!-- BEAT 4: TRADE-OFFS USE VS AVOID (CREAM) -->
+      <section id="story-beat-4" class="story-band story-band-light" data-story-beat="3">
+        <div class="story-band-inner">
+          <div class="story-kicker">03 · ARCHITECTURAL TRADE-OFFS</div>
+          <h2 class="story-band-title">When to Reach for It</h2>
+          <div class="story-contrast-grid">
+            <div class="story-contrast-card is-use">
+              <h3>✓ Use When</h3>
+              <p>${escapeHtml(short.tradeoffs.use)}</p>
+            </div>
+            <div class="story-contrast-card is-avoid">
+              <h3>✕ Avoid When</h3>
+              <p>${escapeHtml(short.tradeoffs.avoid)}</p>
+            </div>
+          </div>
+        </div>
+        <div class="story-band-foot">
+          <span>Trade-Off Specification</span>
+          <span>04 / 06</span>
+        </div>
+      </section>
+
+      <!-- BEAT 5: FAILURE MODE & STAFF-LEVEL NUANCE (DARK) -->
+      <section id="story-beat-5" class="story-band story-band-dark" data-story-beat="4">
+        <div class="story-band-inner">
+          <div class="story-kicker">04 · PRODUCTION PLAYBOOK</div>
+          <h2 class="story-band-title">How It Breaks &amp; Staff Nuance</h2>
+          <div class="story-playbook-stack">
+            <div class="story-playbook-card is-trap">
+              <h3>✕ Primary Failure Mode</h3>
+              <p>${escapeHtml(short.tradeoffs.breaks)}</p>
+            </div>
+            <div class="story-playbook-card is-nuance">
+              <h3>✓ Staff-Level Nuance</h3>
+              <div class="deep-dive-content">${short.deepDive}</div>
+            </div>
+          </div>
+          ${short.tools && short.tools.length ? `
+            <div class="tools-line">
+              <span class="tools-line-label">In Production:</span>
+              ${short.tools.map((t) => `<span class="tool-item">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+        <div class="story-band-foot">
+          <span>Production Playbook</span>
+          <span>05 / 06</span>
+        </div>
+      </section>
+
+      <!-- BEAT 6: ACTIVE RECALL & NEXT CTA (DARK) -->
+      <section id="story-beat-6" class="story-band story-band-dark" data-story-beat="5" style="background:#14161a;">
+        <div class="story-band-inner">
+          <div class="story-kicker">05 · ACTIVE RECALL CHECK</div>
+          <h2 class="story-band-title">Verify Your Intuition</h2>
+          <div class="story-quiz-card">
+            <div class="quiz-header">
+              <span class="story-quiz-badge ${mastered ? 'is-done' : ''}" id="story-quiz-badge">${mastered ? 'Mastered ✓' : '1-Tap Verify'}</span>
+              <div style="display:inline-flex;gap:8px;align-items:center;">
+                ${prevAnswer !== undefined ? `<button type="button" class="filter-link" id="story-retry-quiz-btn">Reset</button>` : ''}
+                <button type="button" class="story-tool-btn" id="story-save-btn" aria-pressed="${bookmarked}">${bookmarked ? 'Saved ★' : 'Save'}</button>
+              </div>
+            </div>
+            <p class="quiz-prompt">${escapeHtml(short.quiz.q)}</p>
+            <div class="quiz-options">
+              ${short.quiz.options.map((opt, oi) => {
+                let cls = 'quiz-opt-btn';
+                if (prevAnswer !== undefined) {
+                  if (oi === short.quiz.answer) cls += ' is-correct';
+                  else if (oi === prevAnswer) cls += ' is-wrong';
+                }
+                return `
+                  <button type="button" class="${cls}" data-story-opt="${oi}" ${prevAnswer !== undefined ? 'disabled' : ''}>
+                    <span class="quiz-opt-key">${letters[oi] || oi + 1}.</span>
+                    <span>${escapeHtml(opt)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div id="story-quiz-feedback-slot">
+              ${prevAnswer !== undefined ? renderQuizFeedbackHtml(short.quiz, prevAnswer) : ''}
+            </div>
+          </div>
+
+          <button type="button" class="story-next-cta" id="story-next-cta">
+            <span>${nextShort ? `Next: ${String(nextShort.num).padStart(2, '0')} · ${escapeHtml(nextShort.title)}` : 'Course Complete · Open Full Index'}</span>
+            <span class="mono">→</span>
+          </button>
+        </div>
+        <div class="story-band-foot">
+          <span>Active Recall</span>
+          <span>06 / 06</span>
+        </div>
+      </section>
+    `;
+
+    // Mount Lab or Diagram into Beat 3
+    const mount = document.getElementById('story-visual-mount');
+    if (mount) {
+      if (hasLab) {
+        const cleanup = LABS[short.labId](mount);
+        if (typeof cleanup === 'function') state.activeLabCleanup = cleanup;
+      } else if (DIAGRAMS[short.id]) {
+        mount.innerHTML = DIAGRAMS[short.id]();
+      } else if (DIAGRAMS._default) {
+        mount.innerHTML = DIAGRAMS._default(short);
+      }
+    }
+
+    // Quiz bindings in Beat 6
+    els.storyBeatsHost.querySelectorAll('[data-story-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = Number(btn.dataset.storyOpt);
+        progress.answered[short.id] = picked;
+        const ok = picked === short.quiz.answer;
+        if (ok && !isMastered(short.id)) {
+          progress.mastered.push(short.id);
+          updateHeaderProgress();
+        }
+        saveProgress();
+
+        els.storyBeatsHost.querySelectorAll('[data-story-opt]').forEach((ob) => {
+          const oi = Number(ob.dataset.storyOpt);
+          ob.disabled = true;
+          if (oi === short.quiz.answer) ob.classList.add('is-correct');
+          else if (oi === picked) ob.classList.add('is-wrong');
+        });
+        const slot = document.getElementById('story-quiz-feedback-slot');
+        if (slot) slot.innerHTML = renderQuizFeedbackHtml(short.quiz, picked);
+        const badge = document.getElementById('story-quiz-badge');
+        if (badge && ok) {
+          badge.classList.add('is-done');
+          badge.textContent = 'Mastered ✓';
+        }
+        announce(ok ? 'Correct! Short marked as mastered.' : 'Review the explanation below.');
+      });
+    });
+
+    const retryStoryBtn = document.getElementById('story-retry-quiz-btn');
+    if (retryStoryBtn) {
+      retryStoryBtn.addEventListener('click', () => {
+        delete progress.answered[short.id];
+        saveProgress();
+        renderStory();
+        const b6 = document.getElementById('story-beat-6');
+        if (b6) b6.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
+    }
+
+    const storySaveBtn = document.getElementById('story-save-btn');
+    if (storySaveBtn) {
+      storySaveBtn.addEventListener('click', () => {
+        toggleBookmark(short.id);
+        const b = isBookmarked(short.id);
+        storySaveBtn.setAttribute('aria-pressed', String(b));
+        storySaveBtn.textContent = b ? 'Saved ★' : 'Save';
+      });
+    }
+
+    const nextCta = document.getElementById('story-next-cta');
+    if (nextCta) {
+      nextCta.addEventListener('click', () => {
+        if (nextShort) openShort(nextShort.id, 'story');
+        else setView('roadmap');
+      });
+    }
+
+    // Sync scroll progress bar & 6-dot active beat indicator
+    const bands = Array.from(els.storyBeatsHost.querySelectorAll('[data-story-beat]'));
+    const dotBtns = els.storyDots ? Array.from(els.storyDots.querySelectorAll('.story-dot-btn')) : [];
+
+    function onStoryScroll() {
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docH > 0 ? Math.max(0, Math.min(100, (window.scrollY / docH) * 100)) : 0;
+      if (els.storyScrollFill) els.storyScrollFill.style.width = `${pct.toFixed(1)}%`;
+
+      const anchor = window.innerHeight * 0.38;
+      let activeBeat = 0;
+      for (let i = 0; i < bands.length; i++) {
+        if (bands[i].getBoundingClientRect().top <= anchor) activeBeat = i;
+      }
+      dotBtns.forEach((d, di) => {
+        if (di === activeBeat) d.setAttribute('aria-current', 'step');
+        else d.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', onStoryScroll, { passive: true });
+    onStoryScroll();
+    state.storyScrollCleanup = () => window.removeEventListener('scroll', onStoryScroll);
   }
 
   function renderCurrentShort() {
@@ -589,6 +935,27 @@
   els.nextBtn.addEventListener('click', () => stepShort(1));
   els.bookmarkBtn.addEventListener('click', () => toggleBookmark(state.currentId));
   els.masterBtn.addEventListener('click', () => toggleMastered(state.currentId));
+
+  // Story toolbar bindings
+  if (els.openStoryFromShortsBtn) {
+    els.openStoryFromShortsBtn.addEventListener('click', () => setView('story'));
+  }
+  if (els.storyCompactBtn) {
+    els.storyCompactBtn.addEventListener('click', () => setView('shorts'));
+  }
+  if (els.storyIndexBtn) {
+    els.storyIndexBtn.addEventListener('click', openSearchModal);
+  }
+  if (els.storyPrevBtn) els.storyPrevBtn.addEventListener('click', () => stepShort(-1));
+  if (els.storyNextBtn) els.storyNextBtn.addEventListener('click', () => stepShort(1));
+  if (els.storyFrameBtn) {
+    els.storyFrameBtn.addEventListener('click', () => {
+      state.storyFrame = state.storyFrame === 'portrait' ? 'wide' : 'portrait';
+      try { localStorage.setItem('sys-shorts-story-frame', state.storyFrame); } catch (_) {}
+      applyStoryFrame();
+      announce(`Story layout set to ${state.storyFrame === 'portrait' ? '9:16 portrait' : 'wide'}`);
+    });
+  }
 
   // ---------- Roadmap View ----------
   function renderRoadmap() {
@@ -901,8 +1268,42 @@
       setView(state.view === 'roadmap' ? 'shorts' : 'roadmap');
       return;
     }
+    if (e.key === 's' || e.key === 'S') {
+      e.preventDefault();
+      setView(state.view === 'story' ? 'shorts' : 'story');
+      return;
+    }
+    if ((e.key === 'w' || e.key === 'W') && state.view === 'story') {
+      e.preventDefault();
+      if (els.storyFrameBtn) els.storyFrameBtn.click();
+      return;
+    }
 
-    if (state.view === 'shorts') {
+    if (state.view === 'story') {
+      if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepShort(1);
+      } else if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepShort(-1);
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleMastered(state.currentId);
+        renderStory();
+      } else if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        toggleBookmark(state.currentId);
+        const sb = document.getElementById('story-save-btn');
+        if (sb) {
+          const b = isBookmarked(state.currentId);
+          sb.setAttribute('aria-pressed', String(b));
+          sb.textContent = b ? 'Saved ★' : 'Save';
+        }
+      } else if (['1', '2', '3'].includes(e.key)) {
+        const btn = els.storyBeatsHost && els.storyBeatsHost.querySelector(`[data-story-opt="${Number(e.key) - 1}"]:not(:disabled)`);
+        if (btn) btn.click();
+      }
+    } else if (state.view === 'shorts') {
       if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
         stepShort(1);

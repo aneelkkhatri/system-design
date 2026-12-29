@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
@@ -32,6 +32,7 @@
       </button>
 
       <nav class="mode-nav" aria-label="Learning views">
+        <button type="button" class="mode-tab" data-view="story" aria-pressed="false">Story</button>
         <button type="button" class="mode-tab" data-view="shorts" aria-pressed="true">Shorts</button>
         <button type="button" class="mode-tab" data-view="roadmap" aria-pressed="false">Index</button>
         <button type="button" class="mode-tab" data-view="blitz" aria-pressed="false">Drill</button>
@@ -70,6 +71,37 @@
   </header>
 
   <main id="main-content" class="app-main">
+    <!-- VIEW 0: STORY MODE (Scroll-Expanding 6-Beat Narrative) -->
+    <section id="view-story" class="view-panel view-story" hidden aria-label="Scroll-expanding Story mode">
+      <div class="story-subbar">
+        <div class="story-subbar-inner">
+          <div class="story-subbar-left">
+            <button type="button" class="story-index-btn" id="story-index-btn" aria-label="Open topic index">
+              <span aria-hidden="true">≡</span>
+              <span id="story-counter" class="mono">01 / 43</span>
+            </button>
+            <span class="story-subbar-title" id="story-subbar-title">Vertical vs. Horizontal Scaling</span>
+          </div>
+          <div class="story-subbar-right">
+            <nav class="story-dots" id="story-dots" aria-label="Story progress beats"></nav>
+            <button type="button" class="story-tool-btn" id="story-frame-btn" aria-pressed="false" title="Toggle Wide / 9:16 portrait framing (W)">9:16</button>
+            <button type="button" class="story-tool-btn" id="story-compact-btn" title="Switch to compact Shorts view (S)">Compact</button>
+            <div class="story-step-group">
+              <button type="button" class="story-step-btn" id="story-prev-btn" aria-label="Previous short">←</button>
+              <button type="button" class="story-step-btn" id="story-next-btn" aria-label="Next short">→</button>
+            </div>
+          </div>
+        </div>
+        <div class="story-scroll-track" aria-hidden="true">
+          <div class="story-scroll-fill" id="story-scroll-fill"></div>
+        </div>
+      </div>
+
+      <div id="story-stage-backdrop" class="story-stage-backdrop">
+        <div id="story-beats-host" class="story-beats-host"></div>
+      </div>
+    </section>
+
     <!-- VIEW 1: SHORTS -->
     <section id="view-shorts" class="view-panel" aria-label="Interactive System Design Shorts">
       <div class="shorts-layout">
@@ -96,6 +128,7 @@
               <span class="short-filter-badge" id="short-filter-badge" hidden></span>
             </div>
             <div class="shorts-controls">
+              <button type="button" class="nav-text-btn" id="open-story-from-shorts-btn" title="Expand current topic in Story View (S)">Story View</button>
               <button type="button" class="nav-text-btn" id="prev-short-btn" aria-label="Previous short (K or Up Arrow)">
                 <span aria-hidden="true">←</span> Prev
               </button>
@@ -228,6 +261,8 @@
             <div><dt><kbd>B</kbd></dt><dd>Toggle save</dd></div>
             <div><dt><kbd>/</kbd></dt><dd>Quick jump</dd></div>
             <div><dt><kbd>R</kbd></dt><dd>Toggle index</dd></div>
+            <div><dt><kbd>S</kbd></dt><dd>Story / Compact</dd></div>
+            <div><dt><kbd>W</kbd></dt><dd>Wide / 9:16 frame</dd></div>
           </dl>
         </div>
       </div>
@@ -238,12 +273,12 @@
     </div>
   </dialog>
 
-  <script defer src="js/data-part1.js?v=2"></script>
-  <script defer src="js/data-part2.js?v=2"></script>
-  <script defer src="js/data-part3.js?v=2"></script>
-  <script defer src="js/data-part4.js?v=2"></script>
-  <script defer src="js/diagrams.js?v=2"></script>
-  <script defer src="js/labs.js?v=2"></script>
-  <script defer src="js/app.js?v=2"></script>
+  <script defer src="js/data-part1.js?v=3"></script>
+  <script defer src="js/data-part2.js?v=3"></script>
+  <script defer src="js/data-part3.js?v=3"></script>
+  <script defer src="js/data-part4.js?v=3"></script>
+  <script defer src="js/diagrams.js?v=3"></script>
+  <script defer src="js/labs.js?v=3"></script>
+  <script defer src="js/app.js?v=3"></script>
 </body>
 </html>
